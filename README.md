@@ -3,6 +3,23 @@
 AIと人間、両方が使えて、人間の作業が減る仕組みの置き場です。
 AIに新しい能力を与えるのではなく、**人間の仕事のやり方（作法）をAIに認識させる**ことが目的です。
 
+## 使い方は、渡すだけ
+
+**いつも使っているAIに、ZIPごと渡すだけです。**
+
+1. 使いたい仕組みのZIPをダウンロードする
+   - [日報の仕組み daily-report.zip](https://github.com/zaksno4510-cloud/AItoissyonihataraku/releases/latest/download/daily-report.zip)
+   - [調べものの仕組み research.zip](https://github.com/zaksno4510-cloud/AItoissyonihataraku/releases/latest/download/research.zip)
+   - [請求照合チェック invoice-check.zip](https://github.com/zaksno4510-cloud/AItoissyonihataraku/releases/latest/download/invoice-check.zip)
+2. そのZIPを、いつも使っているAI（ChatGPT、Claude、Museなど）に添付して、こう言う
+
+   > このZIPの中身を読んで、この仕組みで仕事をしてください。まず環境を整えて、できる状態にしてから始めてください。
+
+3. あとはAIが、設定や準備を進めながら、必要なことだけ聞いてきます。
+   分からないことは「分からない」と答えて大丈夫です。最後の確認だけ、ご自身で行ってください。
+
+中身を自分で読む必要はありません。ファイルはAIが読むためのものです。
+
 ## daily-report/ — 日報の仕組み
 
 作業中に音声で一言残すと、台帳に都度たまり、最後に所感を一言言うだけで日報が完成する仕組み。
@@ -13,6 +30,9 @@ Navigator（既存AIに人間の仕事の作法を教える仕組み）の部品
 - `daily-report/Navigatorから流用した仕組み.md` — 報告の形、止めて聞くカード、出典、承認の鮮度、期限の持ち越し、失敗事例
 - `daily-report/出力の作法.md` — 報告の順（5項目）、場面に合わせた表示、下書き表示、利用者に伝える言葉
 - `daily-report/弱点カタログ_この業務で効く型.md` — 日報で効くAIの弱点型と、分からない時の作法
+- `daily-report/翌日への引き継ぎ.md` — 未確認・次の一手・期限を翌日や次の担当へ渡す形
+- `daily-report/業界別の欄.md` — 建設（日報・工程表）と営業（商談フォロー）の照合と止まる所
+- `daily-report/検査/` — 検査プログラム（欄の不足、未確認の確認先、伏せ字漏れ。Python 3のみで動作）
 - `daily-report/AIに渡す起動ファイル.md` — AIに最初に読ませる1枚（台帳係の作法）
 - `daily-report/AIに毎回読ませる設定.md` — AIごとの置き場所
 - `daily-report/AIにセットアップさせる手順.md` — 質問と必要ファイルの整備をAIにやらせる
@@ -61,12 +81,6 @@ Navigator の市場調査カード（MR-01）と、相談しながら進める�
 
 人間の仕事は「資料を渡す」と「合わない所の判断」だけ。
 読み取る・照合する・計算する・整える、はAIが引き受けます。
-
-## 使い方（日報・3ステップ）
-
-1. `daily-report/AIに渡す起動ファイル.md` をAIに読ませる（毎回読ませる設定は `daily-report/AIに毎回読ませる設定.md`）
-2. 作業中に思いついた時、音声か文字で一言だけ送る。断片でよい
-3. 最後に所感を一言言う。日報が完成するので、目を通して確認する
 
 ## 注意
 
