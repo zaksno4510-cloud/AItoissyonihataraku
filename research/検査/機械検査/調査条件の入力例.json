@@ -1,0 +1,17 @@
+{
+  "kind": "comparison",
+  "case_id": "demo",
+  "version": "1",
+  "directional": true,
+  "scope": {
+    "goal": "5年間の価格差",
+    "region": "",
+    "channel": "",
+    "product": "",
+    "basis": "",
+    "unit": "",
+    "period": "",
+    "chart": false,
+    "questions": []
+  }
+}
