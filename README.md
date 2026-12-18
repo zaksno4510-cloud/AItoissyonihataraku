@@ -3,22 +3,22 @@
 AIと人間、両方が使えて、人間の作業が減る仕組みの置き場です。
 AIに新しい能力を与えるのではなく、**人間の仕事のやり方（作法）をAIに認識させる**ことが目的です。
 
-## 使い方は、渡すだけ
+## 使い方
 
-**いつも使っているAIに、ZIPごと渡すだけです。**
+お使いのAIに、ZIPファイルをそのまま渡すだけで使えます。
 
-1. 使いたい仕組みのZIPをダウンロードする
+1. 使いたい仕組みのZIPをダウンロードしてください
    - [日報の仕組み daily-report.zip](https://github.com/zaksno4510-cloud/AItoissyonihataraku/releases/latest/download/daily-report.zip)
    - [調べものの仕組み research.zip](https://github.com/zaksno4510-cloud/AItoissyonihataraku/releases/latest/download/research.zip)
    - [請求照合チェック invoice-check.zip](https://github.com/zaksno4510-cloud/AItoissyonihataraku/releases/latest/download/invoice-check.zip)
-2. そのZIPを、いつも使っているAI（ChatGPT、Claude、Museなど）に添付して、こう言う
+2. ZIPファイルを、お使いのAI（ChatGPT、Claude、Museなど）に添付し、次の文を送ってください
 
-   > このZIPの中身を読んで、この仕組みで仕事をしてください。まず環境を整えて、できる状態にしてから始めてください。
+   > このZIPファイルの中身を読んで、この仕組みに沿って仕事をしてください。まず環境を整え、仕事ができる状態にしてから始めてください。
 
-3. あとはAIが、設定や準備を進めながら、必要なことだけ聞いてきます。
-   分からないことは「分からない」と答えて大丈夫です。最後の確認だけ、ご自身で行ってください。
+3. AIが設定や準備を進め、必要なことだけ質問します。
+   分からないことは「分からない」と答えてください。最後の確認は、ご自身で行ってください。
 
-中身を自分で読む必要はありません。ファイルはAIが読むためのものです。
+ファイルの中身を、ご自身で読む必要はありません。ファイルはAIが読むためのものです。
 
 ## daily-report/ — 日報の仕組み
 
