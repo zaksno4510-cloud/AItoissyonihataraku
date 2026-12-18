@@ -1,0 +1,47 @@
+{
+  "case_id": "demo",
+  "version": "1",
+  "revision": "1",
+  "required": true,
+  "objectives": [
+    {
+      "id": "o",
+      "label": "事業検討",
+      "origin": "user",
+      "details": [
+        {
+          "label": "用途",
+          "value": "参入判断",
+          "origin": "interpretation"
+        }
+      ]
+    }
+  ],
+  "perspectives": [
+    {
+      "id": "p",
+      "label": "市場",
+      "origin": "proposal",
+      "objective_ids": [
+        "o"
+      ],
+      "details": [
+        {
+          "label": "詳細",
+          "value": "市場規模",
+          "origin": "proposal"
+        }
+      ],
+      "reason": "需要確認"
+    }
+  ],
+  "approval": {
+    "case_id": "demo",
+    "version": "1",
+    "revision": "1",
+    "digest": "2da6cfb9cee085025b2e29a59bfdb13060138b732a992acfc26f63c1dd1f362a",
+    "kind": "user_answer",
+    "by": "user",
+    "locator": "message 2"
+  }
+}
