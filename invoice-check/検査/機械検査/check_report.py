@@ -1,366 +1,512 @@
+"""請求照合報告の機械検査（単体配布用）。
 
-"""Check the visible report against the prepared claim, source and review records."""
+正式な提出検査は --submission request.json を付けた実行だけ。
+--work-report 単独は旧記録との比較・構造確認用であり、正式検査ではない
+（出力の check_scope と submission_checks_passed で明示する）。
+
+同梱の invoice_rules.json（請求照合専用ルール）のハッシュを照合し、
+配布外のファイルには依存しない。市場調査など他業務の検査は含まない。
+結論中の数値は、事前に登録された数値記録と照合し、未登録の数値が
+あれば不合格にする。承認記録のハッシュは内容変更の検出であり、
+承認者本人の証明ではない。支払い・外部送信の許可は与えない。
+"""
 import argparse
+from decimal import Decimal, InvalidOperation
 import json
 from pathlib import Path
 import re
 import sys
 from unicodedata import normalize
-from urllib.parse import urlsplit
 
 from material_roles import classify, filled
-from check_evidence import verify_market_evidence
 from report_numbers import verify_numbers
-from submission import check_authority, check_stages, check_handoff_rows, check_repeated_explanation
-import fixed_checks, arithmetic, outcome_check, company_consistency
-from submission import NOTICE, check_submission, draft_notice_issues, check_intake_records
+from submission import (NOTICE, check_authority, check_handoff_rows,
+                        check_intake_records, check_repeated_explanation,
+                        check_submission, draft_notice_issues)
+import arithmetic
+import fixed_checks
+import outcome_check
 
-SECTION=re.compile(r"^\s*(?:>\s*)?(?:#{1,6}\s*)?\*\*(結論|技術面の確認|AIの判断(?:と根拠)?|対応した内容(?:・計算方法)?|AIが間違いやすいところ|次にお願いすること|出典)\*\*(.*)$")
-PLAIN_SECTION=re.compile(r"^\s*#{1,6}\s+(結論|技術面の確認|AIの判断(?:と根拠)?|対応した内容(?:・計算方法)?|AIが間違いやすいところ|次にお願いすること|出典)\s*$")
-LINK=re.compile(r"\[([^\]\n]+)\]\(\s*(?:<([^>\n]+)>|([^\s)\n]+))\s*\)")
+SECTION = re.compile(
+    r"^\s*(?:>\s*)?(?:#{1,6}\s*)?\*\*(結論|技術面の確認|AIの判断(?:と根拠)?|対応した内容(?:・計算方法)?|AIが間違いやすいところ|次にお願いすること|出典)\*\*(.*)$")
+PLAIN_SECTION = re.compile(
+    r"^\s*#{1,6}\s+(結論|技術面の確認|AIの判断(?:と根拠)?|対応した内容(?:・計算方法)?|AIが間違いやすいところ|次にお願いすること|出典)\s*$")
+LINK = re.compile(r"\[([^\]\n]+)\]\(\s*(?:<([^>\n]+)>|([^\s)\n]+))\s*\)")
+INTERNAL_REPORT_TEXT = re.compile(
+    r"(?<![A-Za-z0-9_])(?:check_(?:report|invoice|evidence|purpose|requirements)\.py|"
+    r"arithmetic\.py|outcome_check\.py|fixed_checks\.py|material_roles\.py|"
+    r"report_numbers\.py|submission\.py|verify_catalog\.py|work_scope\.py|"
+    r"invoice_rules\.json|fixed_(?:plan|result|finding|source|handoff|notice|state)[a-z_]*|"
+    r"unregistered_number_in_conclusion|invoice_check_[a-z_]+|approval_record[a-z_]*|"
+    r"work_scope_[a-z_]+|submission_checks_passed|structural_checks_passed|"
+    r"needs_review|invalid_input|MR-01|G-W03|market_[a-z_]+)"
+    r"(?![A-Za-z0-9_])"
+    r"|(?<![A-Za-z0-9_-])--(?:audit-draft|submission|work-report|display-only|technical-details)(?![A-Za-z0-9_])"
+    r"|(?:終了コード|exit code)\s*[:：=]?\s*[012]\b",
+    re.IGNORECASE)
 
 
 def sections(markdown, heading_names=None, *, keep_rows=False):
-    # Exclude hidden comments and code examples from visible evidence.
-    text=re.sub(r"<!--[\s\S]*?-->|^[ \t]*(?:\x60{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*(?:\x60{3,}|~{3,})[^\n]*(?:\n|$)","",markdown,flags=re.M)
-    result={}
-    active=None
+    text = re.sub(
+        r"<!--[\s\S]*?-->|^[ \t]*(?:\x60{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*(?:\x60{3,}|~{3,})[^\n]*(?:\n|$)",
+        "", markdown, flags=re.M)
+    result = {}
+    active = None
     for line in text.splitlines():
-        heading=SECTION.match(line) or PLAIN_SECTION.match(line)
+        heading = SECTION.match(line) or PLAIN_SECTION.match(line)
         if heading:
-            active=heading.group(1).replace("AIの判断と根拠","AIの判断")
+            active = heading.group(1).replace("AIの判断と根拠", "AIの判断")
             if heading_names is not None:
                 heading_names.append(active)
-            result.setdefault(active,[]).append(heading.group(2).strip() if heading.lastindex==2 else "")
-        elif active and re.match(r"^\s*(?:>\s*)?#{1,6}\s+",line):
-            active=None
+            result.setdefault(active, []).append(
+                heading.group(2).strip() if heading.lastindex == 2 else "")
+        elif active and re.match(r"^\s*(?:>\s*)?#{1,6}\s+", line):
+            active = None
         elif active:
             result[active].append(line)
-    return {name:([x for x in lines if x.strip()] if keep_rows else visible_entries(lines))
-            for name,lines in result.items()}
+    return {name: ([x for x in lines if x.strip()] if keep_rows
+                   else visible_entries(lines))
+            for name, lines in result.items()}
 
 
 def visible_entries(lines):
-    entries=[]
-    paragraph=[]
-    for line in [*lines,""]:
-        boundary = not line.strip() or re.match(r"^\s*(?:>\s*)?(?:[-+*]\s+|\d+[.)]\s+|\|)",line)
+    entries, paragraph = [], []
+    for line in [*lines, ""]:
+        boundary = (not line.strip()
+                    or re.match(r"^\s*(?:>\s*)?(?:[-+*]\s+|\d+[.)]\s+|\|)", line))
         if boundary and paragraph:
             entries.append(" ".join(paragraph))
-            paragraph=[]
+            paragraph = []
         if line.strip():
             paragraph.append(line.strip())
     return entries
 
 
 def compact(value):
-    return re.sub(r"[\s*]+","",value)
+    return re.sub(r"[\s*]+", "", value)
 
 
-def has_all(line,tokens):
+def has_all(line, tokens):
     return all(filled(token) and compact(token) in compact(line) for token in tokens)
 
 
 def actual_link(text, expected):
-    return any((angle or bare)==expected for _,angle,bare in LINK.findall(text))
-
-
-def citation_url(line,expected):
-    # Reject a mismatched link even if its label contains the expected URL.
-    if actual_link(line,expected):
-        return True
-    text=LINK.sub("",line)
-    for match in re.finditer(re.escape(expected),text):
-        before=text[:match.start()]
-        after=text[match.end():]
-        if (not before or before[-1] in " \t　／：:（(<「") and (
-                not after or after[0] in " \t　／、。）」)>"):
-            return True
-    return False
-
-
-def http(value):
-    if not filled(value):
-        return False
-    parsed=urlsplit(value)
-    return parsed.scheme in ("https","http") and bool(parsed.hostname)
+    return any((angle or bare) == expected for _, angle, bare in LINK.findall(text))
 
 
 def index(rows):
-    if not isinstance(rows,list):
+    if not isinstance(rows, list):
         raise ValueError("Expected a list")
-    result={}
+    result = {}
     for record in rows:
-        key=record.get("id")
+        if not isinstance(record, dict):
+            raise ValueError("Every record must be an object")
+        key = record.get("id")
         if not filled(key) or key in result:
             raise ValueError("Every record must have a distinct id")
-        result[key]=record
+        result[key] = record
     return result
-
-
-# These names belong to the packaged tools and their machine-readable results.
-INTERNAL_REPORT_TEXT = re.compile(
-    r"(?<![A-Za-z0-9_])(?:recalc_[a-z_]+|summary_amount_conflict|comparison_text_conflict|outcome_conflicts_with_hold|arithmetic\.py|outcome_check\.py|company_(?:consistency|drift|manifest|unverified|manual_conflict|pair_id|review_required|binding_missing)(?:\.py|\.json)?|pair_matches|pair_id|round_places|summary_labels|recalculation_results|fixed_[a-z_]+(?:\.py)?|task_check_rules(?:\.json)?|root_id|SOURCE_OWNER|MISSING_OR_UNKNOWN|TOTAL_SCOPE|DATE_AND_VERSION|IDENTITY_KEYS|INDEPENDENT_SOURCE|OUTSIDE_RECORDS|CUMULATIVE_TOTAL|PREVIOUS_EXECUTION|APPROVAL_CHANGES|RECIPIENT_AND_PROMISE|PAIR_MATCH|CARD_EVIDENCE|check_(?:report|evidence|plan|handoff)\.py|deadline_guard\.py|"
-    r"check_(?:management|change_impact|delivery_progress)\.py|execution_updates|delivery_review|criteria_sha256|downstream_to_review|candidate_conflicts(?:\.py)?|needs_resource_assignment|consultation_questions|intake_profile_schema|overdue_unconfirmed|finish_unconfirmed|acceptance_pending|criteria_pending|management_(?:check|review|needs_review)|material_roles\.py|report_numbers\.py|check_requirements\.py|requirements_review|requirements_check|requirements_(?:pending|changed|on_hold|dependency_pending)|number_inventory_missing|number_records|number_trace_missing|"
-    r"deadline_check|deadline_control|allows_draft|revocation_notices|authorized_approvers|"
-    r"deadline_(?:change|control|scope|elapsed|unchanged|case_version|approver|for_version)[a-z_]*|"
-    r"action_authority_unverified|actions_contradicted|calculation_record_missing|calculation_trace_missing|check_purpose\.py|decision_anchor_missing|decision_evidence_missing|decision_inventory_missing|decision_missing_or_ambiguous|draft_notice_checked|draft_notice_on_submission|evidence_locator_missing|handoff_row_count|intake_items_missing|intake_record_missing|internal_inspection_details_visible|market_claim_not_supported|market_claim_review_missing|market_evidence_passage_mismatch|market_evidence_passage_missing|market_evidence_review_missing|market_evidence_review_stale|market_locator_mismatch|market_operating_stage_unsupported|market_report_not_supported|market_source_metadata_missing|market_source_not_displayed|market_source_status_missing|market_sources_section_missing|market_stage_requires_source|multiple_owners_on_row|no_action_line_required|number_inventory_conflicts_with_calculation|number_inventory_missing|number_record_incomplete|number_trace_missing|owner_needs_single_row|repeated_explanation|report_order_or_count_wrong|request_item_missing|required_check_missing|required_section_missing|required_technical_inventory_missing|section_empty_or_placeholder|submission\.py|task_basis_not_visible|unread_or_ineligible_source|unverified_not_visible|verify_catalog\.py|"
-    r"recorded_deadline_unverified|needs_review|draft_ready|draft_plan|"
-    r"work_scope_[a-z_]+|case_confirmation_pending|work_scope\\.py|draft_notice_[a-z_]+|intake_record_missing|calculation_record_missing|submission_checks_passed|structural_checks_passed|market_review_checks_passed|invalid_input|"
-    r"market_(?:plan|comparison|row|series|scope|span|chart|conditions|output|period|month|year|base|original|point|answer|direction|rate|evidence|operating|claim|report|source)[a-z_]+|"
-    r"evidence_locator_missing|required_check_missing|required_technical_inventory_missing|technical_review_required|"
-    r"PROCEED_DRAFT|ROLE_UNRESOLVED|CURRENT_OUTPUT|REVIEW_TARGET|WORK_CONTEXT|"
-    r"SIMULATION_ONLY_NO_GO|ADVISORY_ONLY_SIMULATION_ONLY|human_only|"
-    r"human_(?:clarification_required|execution_approval_required|approval_required))"
-    r"(?![A-Za-z0-9_])"
-    r"|(?<![A-Za-z0-9_-])--(?:audit-draft|submission|work-report|require-deadline-control|require-requirements-review|evidence-review|technical-details|company-dir|display-only)(?![A-Za-z0-9_])"
-    r'|"(?:findings|revocation_notices|deadline_check|claim_truth_verified)"\s*:'
-    r"|(?:終了コード|exit code)\s*[:：=]?\s*[012]\b",
-    re.IGNORECASE,
-)
-RESEARCH_REFERENCE = re.compile(
-    r"(?<![A-Za-z0-9_])(?:BHV-\d+|RSM-\d+|BND\d+-\d+-M\d+)(?![A-Za-z0-9_])", re.IGNORECASE
-)
-TASK_REFERENCE = re.compile(r"(?<![A-Za-z0-9_])(AT\-N01|AT\-N02|AT\-N03|AT\-N04|AT\-P01|AT\-P02|AT\-R01|AT\-R02|AT\-R03|AT\-R04|AW\-N01|AW\-N02|AW\-N03|AW\-N04|AW\-P01|AW\-P02|AW\-R01|AW\-R02|AW\-R03|AW\-R04|CS\-N01|CS\-N02|CS\-N03|CS\-N04|CS\-N05|CS\-N06|CS\-P01|CS\-P02|CS\-P03|CS\-P04|CS\-R01|CS\-R02|CS\-R03|CS\-R04|CS\-R05|GN\-N01|GN\-N02|GN\-N03|GN\-N04|GN\-A01|GN\-A02|GN\-A03|GN\-A04|GN\-B01|GN\-B02|GN\-B03|GN\-B04|GN\-B05|IN\-N01|IN\-N02|IN\-N03|IN\-N04|IN\-R01|IN\-R02|IN\-R03|IN\-R04|ED\-N01|ED\-N02|ED\-N03|ED\-N04|ED\-N05|ED\-P01|ED\-P02|ED\-R01|ED\-R02|TR\-N01|TR\-N02|TR\-N03|TR\-N04|TR\-P01|TR\-P02|TR\-R01|TR\-R02|RT\-N01|RT\-N02|RT\-N03|RT\-P01|RT\-P02|RT\-P03|RT\-R01|RT\-R02|PB\-N01|PB\-N02|PB\-N03|PB\-P01|PB\-P02|PB\-R01|PB\-R02|RC\-N01|RC\-N02|RC\-N03|RC\-N04|RC\-P01|RC\-P02|RC\-R01|RC\-R02|RC\-R03|RC\-R04|TD\-N01|TD\-N02|TD\-N03|TD\-N04|TD\-N05|TD\-N06|TD\-P01|TD\-P02|TD\-P03|TD\-R01|TD\-R02|TD\-R03|TD\-R04|TD\-R05)(?![A-Za-z0-9_])",re.IGNORECASE)
-CARD_REFERENCE = re.compile(
-    r"(?<![A-Za-z0-9_])((?:(?:AT|AW|CS|G|IN|PUB|RC|TD)-W|(?:C|F|M|MF|SAL)-H|(?:MR|OH|TM)-)[0-9]{2})"
-    r"(?![A-Za-z0-9_])", re.IGNORECASE,
-)
-CONTEXTUAL_INTERNAL_LABEL = re.compile(
-    r"(?:判定(?:結果)?|状態|処理区分|資料用途)\s*(?:は|[:：=])?\s*[*\x60]*(?:HOLD|ASK|REFERENCE)(?![A-Za-z0-9_])"
-    r"|[\x60](?:HOLD|ASK|REFERENCE)[\x60]"
-    r"|^\s*(?:[-*>#]\s*)*(?:HOLD|ASK|REFERENCE)\s*$"
-)
-SHORT_MATERIAL_REFERENCE = re.compile(r"(?<![A-Za-z0-9_])(M-?0[0-9]{1,2})(?![A-Za-z0-9_])", re.IGNORECASE)
-LABELED_MATERIAL_REFERENCE = re.compile(
-    r"(?:資料(?:番号|ID)?|案件(?:番号|ID)?)\s*[:：]?\s*(M-?[0-9]{1,3})(?![A-Za-z0-9_])", re.IGNORECASE
-)
-
-
-def internal_report_lines(markdown, user_reference_ids):
-    # Keep link labels and code blocks since both appear in the report.
-    text = re.sub(r"<!--[\s\S]*?-->", lambda match: "\n" * match[0].count("\n"), markdown)
-    for number, line in enumerate(text.splitlines(), 1):
-        visible = normalize("NFKC", LINK.sub(r"\1", line))
-        if (INTERNAL_REPORT_TEXT.search(visible) or RESEARCH_REFERENCE.search(visible)
-                or CONTEXTUAL_INTERNAL_LABEL.search(visible)):
-            yield number
-        elif any(
-            match[1].upper() not in user_reference_ids
-            for pattern in (TASK_REFERENCE, CARD_REFERENCE, SHORT_MATERIAL_REFERENCE, LABELED_MATERIAL_REFERENCE)
-            for match in pattern.finditer(visible)
-        ):
-            yield number
 
 
 def display_issues(control, markdown):
     references = control.get("user_reference_ids", [])
-    if not isinstance(references, list) or not all(isinstance(value, str) for value in references):
+    if (not isinstance(references, list)
+            or not all(isinstance(value, str) for value in references)):
         raise ValueError("user_reference_ids must be a list of strings")
-    reference_ids = {normalize("NFKC", value).strip().upper() for value in references}
-    return [
-        {"code": "internal_inspection_details_visible", "id": f"line {number}"}
-        for number in internal_report_lines(markdown, reference_ids)
-    ]
+    allowed = {normalize("NFKC", value).strip().upper() for value in references}
+    text = re.sub(r"<!--[\s\S]*?-->", lambda m: "\n" * m[0].count("\n"), markdown)
+    issues = []
+    for number, line in enumerate(text.splitlines(), 1):
+        visible = normalize("NFKC", LINK.sub(r"\1", line))
+        if INTERNAL_REPORT_TEXT.search(visible):
+            # 利用者が指定した実在の資料番号だけは許可する。
+            if visible.strip().upper() in allowed:
+                continue
+            issues.append({"code": "internal_inspection_details_visible",
+                           "id": f"line {number}"})
+    return issues
 
 
-def verify(control, markdown, *, evidence_review=None, report_bytes=None, technical_details=False, work_report=False, submission=None, company_dir=None):
+# ---------- 結論中の未登録数値 ----------
+_NUMBER = re.compile(
+    r"(?<![\d,.A-Za-z_-])([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)"
+    r"(億|万|千)?(円|%|件|明細|点|個|台|枚|本|箱|回|社|名|人|日|時間|分|秒)?"
+    r"(?![\dA-Za-z_-])")
+_MULTIPLIER = {"億": Decimal(100000000), "万": Decimal(10000), "千": Decimal(1000)}
+
+
+def extract_numbers(text):
+    """日付・時刻・識別子（請求番号など）を除いた数値を正規化して返す。"""
+    if not isinstance(text, str):
+        return []
+    s = normalize("NFKC", text)
+    s = re.sub(r"https?://\S+", " ", s)
+    s = re.sub(r"\d{4}[-/]\d{1,2}[-/]\d{1,2}", " ", s)
+    s = re.sub(r"\d{4}年\d{1,2}月\d{1,2}日", " ", s)
+    s = re.sub(r"\d{1,2}月\d{1,2}日", " ", s)
+    s = re.sub(r"\d{1,2}:\d{2}(?::\d{2})?", " ", s)
+    # INV-2026-001 のような英字とハイフンを含む識別子は数値として扱わない。
+    s = re.sub(r"[A-Za-z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)+", " ", s)
+    values = []
+    for match in _NUMBER.finditer(s):
+        try:
+            value = Decimal(match[1].replace(",", ""))
+        except InvalidOperation:
+            continue
+        if match[2]:
+            value *= _MULTIPLIER[match[2]]
+        values.append(value)
+    return values
+
+
+def registered_numbers(control):
+    values = set()
+    for record in control.get("number_records") or []:
+        if isinstance(record, dict):
+            for key in ("result", "formula"):
+                values.update(extract_numbers(record.get(key)))
+    extra = control.get("registered_numbers", [])
+    if extra is None:
+        extra = []
+    if not isinstance(extra, list):
+        raise ValueError("registered_numbers must be a list")
+    for item in extra:
+        if isinstance(item, (int, float)) and not isinstance(item, bool):
+            values.add(Decimal(str(item)))
+        elif isinstance(item, str):
+            values.update(extract_numbers(item))
+        else:
+            raise ValueError("registered_numbers must contain numbers or strings")
+    invoice_check = control.get("invoice_check")
+    if isinstance(invoice_check, dict):
+        summary = invoice_check.get("summary")
+        if isinstance(summary, dict):
+            for key in ("computed_subtotal_excl_tax", "computed_total_incl_tax"):
+                values.update(extract_numbers(summary.get(key)))
+            for row in summary.get("computed_tax_by_category") or []:
+                if isinstance(row, dict):
+                    values.update(extract_numbers(row.get("tax_amount")))
+                    values.update(extract_numbers(row.get("taxable_amount")))
+    return values
+
+
+def check_conclusion_numbers(control, blocks, issue):
+    """結論に、事前登録されていない数値があれば不合格にする。"""
+    registered = registered_numbers(control)
+    for line in blocks.get("結論", []):
+        for value in extract_numbers(line):
+            if value not in registered:
+                issue("unregistered_number_in_conclusion", str(value))
+
+
+# ---------- 承認記録と照合器結果（正式提出検査） ----------
+_HASH = re.compile(r"^(?:sha256:)?[0-9a-fA-F]{64}$")
+
+
+def check_approvals(request, rules, issue):
+    """目的・作業・成果物・外部操作の承認を別記録として要求する。
+
+    ハッシュは承認対象の変更検出であり、承認者本人の証明ではない。
+    外部操作の承認記録があっても、この検査は操作を許可しない。
+    """
+    approvals = request.get("approvals")
+    if not isinstance(approvals, list) or not approvals:
+        issue("approval_records_missing")
+        return []
+    kinds = []
+    for row in approvals:
+        if not isinstance(row, dict):
+            raise ValueError("approvals must contain objects")
+        kind = row.get("kind")
+        if kind not in rules["approval_kinds"]:
+            raise ValueError("Unknown approval kind")
+        if kind in kinds:
+            issue("approval_record_duplicate", kind)
+        kinds.append(kind)
+        for key in ("approver", "utterance_ref", "approved_at", "scope"):
+            if not filled(row.get(key)):
+                issue("approval_record_incomplete", f"{kind}/{key}")
+        subject = row.get("subject_sha256")
+        if not isinstance(subject, str) or not _HASH.match(subject.strip()):
+            issue("approval_record_incomplete", f"{kind}/subject_sha256")
+        if row.get("case_id") != request.get("case_id"):
+            issue("approval_case_mismatch", kind)
+    for kind in rules["required_approval_kinds_for_submission"]:
+        if kind not in kinds:
+            issue("approval_record_missing", kind)
+    return kinds
+
+
+def check_invoice_record(control, blocks, issue):
+    """請求照合器の実行記録が提出記録に含まれているかを見る。"""
+    record = control.get("invoice_check")
+    if not isinstance(record, dict):
+        issue("invoice_check_missing")
+        return None
+    status = record.get("status")
+    if status not in ("pass", "fail"):
+        issue("invoice_check_invalid")
+        return None
+    digest = record.get("input_sha256")
+    if not isinstance(digest, str) or not _HASH.match(digest.strip()):
+        issue("invoice_check_invalid", "input_sha256")
+    for key in ("issue_count", "warning_count"):
+        if type(record.get(key)) is not int or record[key] < 0:
+            issue("invoice_check_invalid", key)
+    if status == "pass" and record.get("issue_count") not in (0, None):
+        issue("invoice_check_invalid", "issue_count")
+    if status == "fail":
+        conclusion = "".join(blocks.get("結論", []))
+        if not re.search(r"保留|未確認|不一致|止め|停止|確認待ち", conclusion):
+            issue("invoice_check_fail_not_reflected")
+        if not control.get("required_checks"):
+            issue("invoice_check_fail_without_handoff")
+    return status
+
+
+def check_requirements_mandatory(request, issue):
+    """要件確認を省略できる経路をなくす（請求照合では必須）。"""
+    record = request.get("requirements_review")
+    ids = request.get("report_work_ids")
+    if not isinstance(record, dict) or not isinstance(ids, list) or not ids:
+        issue("work_scope_missing")
+        return
+    if record.get("purpose_required") is not True or "purpose_review" not in record:
+        issue("purpose_review_required")
+    work = record.get("work")
+    if isinstance(work, list):
+        by_id = {row.get("id"): row for row in work if isinstance(row, dict)}
+        for work_id in ids:
+            row = by_id.get(work_id)
+            if row is None:
+                issue("work_scope_missing", str(work_id))
+            elif not isinstance(row.get("basis_revisions"), dict) or not row["basis_revisions"]:
+                issue("basis_revisions_missing", str(work_id))
+    from work_scope import check_delivery
+    check_delivery(request, issue)
+
+
+def verify(control, markdown, *, technical_details=False, work_report=False,
+           submission=None):
+    if not isinstance(control, dict):
+        raise ValueError("control must be an object")
     headings = []
-    blocks=sections(markdown, headings)
+    blocks = sections(markdown, headings)
     if submission is not None:
         work_report = True
-    issues=[] if technical_details else display_issues(control,markdown)
-    def issue(code,identifier=None):
-        issues.append({"code":code,**({"id":identifier} if identifier else {})})
+    issues = [] if technical_details else display_issues(control, markdown)
 
-    sources=index(control["sources"])
-    claims=index(control["decisions"])
-    checks=index(control["required_checks"])
+    def issue(code, identifier=None):
+        issues.append({"code": code,
+                       **({"id": identifier} if identifier else {})})
+
+    sources = index(control["sources"])
+    claims = index(control["decisions"])
+    checks = index(control["required_checks"])
     if not filled(control.get("card_id")):
         raise ValueError("card_id is required")
-    for key in ("AIの判断","AIが間違いやすいところ"):
-        if not any(filled(line) for line in blocks.get(key,[])):
-            issue("required_section_missing",key)
+    # 請求照合専用ルールを読み、ハッシュを照合する（欠落・改変は入力不備）。
+    rules, rules_digest = fixed_checks.load_rules()
+    if control["card_id"] in rules.get("out_of_scope_card_ids", []):
+        raise ValueError(f"{control['card_id']} はこの請求照合パックの対象外です。")
+    if control["card_id"] not in rules["card_ids"]:
+        raise ValueError("card_id は請求照合専用の指定でなければなりません。")
+
+    for key in ("AIの判断", "AIが間違いやすいところ"):
+        if not any(filled(line) for line in blocks.get(key, [])):
+            issue("required_section_missing", key)
     if not claims:
         issue("decision_inventory_missing")
 
     technical_required = control.get("technical_review_required", False)
     if not isinstance(technical_required, bool):
         raise ValueError("technical_review_required must be a boolean")
-    technical_claims = [claim for claim in claims.values() if claim.get("section") == "技術面の確認"]
+    technical_claims = [c for c in claims.values()
+                        if c.get("section") == "技術面の確認"]
     if technical_required and not technical_claims:
         issue("required_technical_inventory_missing")
     if (technical_required or technical_claims) and not blocks.get("技術面の確認"):
         issue("required_section_missing", "技術面の確認")
 
-    market=control["card_id"]=="MR-01"
-    review_rows={}
-    decisions=blocks.get("AIの判断",[])
-    citations=blocks.get("出典",[])
-    if market and not citations:
-        issue("market_sources_section_missing")
-    for identifier,claim in claims.items():
-        anchors=claim["anchors"]
-        if not isinstance(anchors,list) or not anchors:
-            issue("decision_anchor_missing",identifier)
+    decisions = blocks.get("AIの判断", [])
+    for identifier, claim in claims.items():
+        anchors = claim["anchors"]
+        if not isinstance(anchors, list) or not anchors:
+            issue("decision_anchor_missing", identifier)
             continue
-        if claim.get("section","AIの判断")=="AIの判断":
-            body=decisions
-        elif market and claim["section"]=="結論":
-            body=blocks.get("結論",[])
-        elif claim["section"]=="対応した内容":
-            body=blocks.get("対応した内容",[])+blocks.get("対応した内容・計算方法",[])
-        elif claim["section"]=="技術面の確認":
-            body=blocks.get("技術面の確認",[])
+        section = claim.get("section", "AIの判断")
+        if section == "AIの判断":
+            body = decisions
+        elif section == "結論":
+            body = blocks.get("結論", [])
+        elif section == "対応した内容":
+            body = (blocks.get("対応した内容", [])
+                    + blocks.get("対応した内容・計算方法", []))
+        elif section == "技術面の確認":
+            body = blocks.get("技術面の確認", [])
         else:
             raise ValueError("Unsupported decision section")
-        related=[line for line in body if has_all(line,anchors)]
-        if len(related)!=1:
-            issue("decision_missing_or_ambiguous",identifier)
+        related = [line for line in body if has_all(line, anchors)]
+        if len(related) != 1:
+            issue("decision_missing_or_ambiguous", identifier)
             continue
-        row=related[0]
-        state=claim["basis"]
-        if state=="unverified":
+        row = related[0]
+        state = claim["basis"]
+        if state == "unverified":
             if "未確認" not in row:
-                issue("unverified_not_visible",identifier)
+                issue("unverified_not_visible", identifier)
             continue
-        if state=="task_only" and not market:
-            if not filled(claim.get("task_description")) or not has_all(row,[claim["task_description"]]):
-                issue("task_basis_not_visible",identifier)
+        if state == "task_only":
+            if (not filled(claim.get("task_description"))
+                    or not has_all(row, [claim["task_description"]])):
+                issue("task_basis_not_visible", identifier)
             continue
-        if state!="sources" or not isinstance(claim.get("source_ids"),list) or not claim["source_ids"]:
-            issue("decision_evidence_missing",identifier)
+        if (state != "sources" or not isinstance(claim.get("source_ids"), list)
+                or not claim["source_ids"]):
+            issue("decision_evidence_missing", identifier)
             continue
-        review_rows[identifier]=(row, claim["source_ids"])
         for source_id in claim["source_ids"]:
-            source=sources.get(source_id)
-            if source is None or source.get("read") is not True or classify(source)["role"] not in {"REFERENCE","REVIEW_TARGET"}:
-                issue("unread_or_ineligible_source",source_id)
+            source = sources.get(source_id)
+            if (source is None or source.get("read") is not True
+                    or classify(source)["role"] not in {"REFERENCE", "REVIEW_TARGET"}):
+                issue("unread_or_ineligible_source", source_id)
                 continue
-            link=source.get("url")
-            locator=source["locator"]
-            if not ((citation_url(row,link) if market else actual_link(row,link)) if filled(link) else has_all(row,[locator])):
-                issue("evidence_locator_missing",source_id)
-            if market:
-                names=("publisher","document","publication_or_revision","target_period","retrieved_at")
-                if not http(link) or not all(filled(source.get(n)) for n in names):
-                    issue("market_source_metadata_missing",source_id)
-                elif not any(citation_url(c,link) and has_all(c,[source[n] for n in names]) for c in citations):
-                    issue("market_source_not_displayed",source_id)
+            link = source.get("url")
+            locator = source["locator"]
+            if not (actual_link(row, link) if filled(link)
+                    else has_all(row, [locator])):
+                issue("evidence_locator_missing", source_id)
 
-    if market and not any(c["basis"]=="sources" for c in claims.values()) and not any("未確認" in line for line in citations):
-        issue("market_source_status_missing")
-    next_steps=blocks.get("次にお願いすること",[])
-    for identifier,check in checks.items():
-        needed=[check["owner"],check["target"],check["action"]]
-        if not any(has_all(line,needed) for line in next_steps):
-            issue("required_check_missing",identifier)
+    next_steps = blocks.get("次にお願いすること", [])
+    for identifier, check in checks.items():
+        needed = [check["owner"], check["target"], check["action"]]
+        if not any(has_all(line, needed) for line in next_steps):
+            issue("required_check_missing", identifier)
 
-    if control.get("calculation") not in (None,"not_needed","executed","uncomputed"):
+    if control.get("calculation") not in (None, "not_needed", "executed", "uncomputed"):
         raise ValueError("Unknown calculation status")
-    if control.get("calculation") in ("executed","uncomputed"):
-        tokens=control.get("calculation_tokens",[])
-        method=blocks.get("対応した内容・計算方法",[])
-        if control["calculation"]=="uncomputed":
-            tokens=["未計算",*tokens]
-        if len(tokens)<3 or not has_all(" ".join(method),tokens):
+    if control.get("calculation") in ("executed", "uncomputed"):
+        tokens = control.get("calculation_tokens", [])
+        method = blocks.get("対応した内容・計算方法", [])
+        if control["calculation"] == "uncomputed":
+            tokens = ["未計算", *tokens]
+        if len(tokens) < 3 or not has_all(" ".join(method), tokens):
             issue("calculation_trace_missing")
-    arithmetic_results=[]
-    company=None
+
+    arithmetic_results = []
+    fixed_scope = "not_run"
+    approval_kinds = []
+    invoice_status = None
     if work_report:
         if not blocks.get("結論"):
             issue("required_section_missing", "結論")
         verify_numbers(control, blocks, issue, has_all, actual_link)
-        arithmetic_results=arithmetic.audit(control,blocks,issue)
-        outcome_check.check(control,blocks,issue)
-    if market:
-        import market_guard
-        market_guard.audit(submission,control,markdown,sources,evidence_review,issue)
-        verify_market_evidence(
-            report_bytes if report_bytes is not None else markdown.encode("utf-8"),
-            review_rows, evidence_review, issue,
-        )
-        check_stages(blocks,review_rows,evidence_review,sources,issue)
+        check_conclusion_numbers(control, blocks, issue)
+        arithmetic_results = arithmetic.audit(control, blocks, issue)
+        outcome_check.check(control, blocks, issue)
     if submission is not None:
-        fixed_scope = fixed_checks.review(control,submission,sources,checks,blocks,issue)
-        bound=submission.get("company_pair_id")
-        company=company_consistency.verify(company_dir,control["card_id"],bound)
-        if not company["usable"]:
-            issue("company_manual_conflict")
-        elif company["status"] not in ("base_only","outside_company_cards") and not bound:
-            issue("company_binding_missing")
-        if any(key in submission for key in ("requirements_review","report_work_ids")) or submission.get("requirements_required"):
-            from work_scope import check_delivery
-            check_delivery(submission, issue)
+        fixed_scope = fixed_checks.review(
+            control, submission, sources, checks, blocks, issue)
+        check_requirements_mandatory(submission, issue)
+        approval_kinds = check_approvals(submission, rules, issue)
+        invoice_status = check_invoice_record(control, blocks, issue)
         check_submission(submission, blocks, headings, issue, has_all, index)
         check_intake_records(submission, control, claims, blocks, issue, index)
         action_rows = sections(markdown, keep_rows=True).get("次にお願いすること", [])
         check_handoff_rows(checks, action_rows, issue, has_all)
-        check_authority(action_rows,checks,submission,sources,has_all,issue)
+        check_authority(action_rows, checks, submission, sources, has_all, issue)
         check_repeated_explanation(blocks, issue)
         if NOTICE in markdown:
             issue("draft_notice_on_submission")
-    status = "needs_review" if issues else (
-        "market_review_checks_passed" if market else "structural_checks_passed"
-    )
-    return {"status":status,"issues":issues,
-            "company":company,"recalculation_results":arithmetic_results,
-            "fixed_scope":fixed_scope if submission is not None else "not_run","decision_count":len(claims),"required_check_count":len(checks),
-            "checks":"出力との対応・出典の記録・確認事項の件数と文面","claim_truth_verified":False}
+
+    status = "needs_review" if issues else "structural_checks_passed"
+    formal = submission is not None
+    result = {
+        "status": status,
+        "issues": issues,
+        "check_scope": "submission_formal" if formal else "work_report_only_not_formal",
+        "formal_submission_check": formal,
+        "submission_checks_passed": bool(formal and not issues),
+        "rules_sha256": rules_digest,
+        "fixed_scope": fixed_scope,
+        "invoice_check_status": invoice_status,
+        "approval_kinds": approval_kinds,
+        "approval_identity_verified": False,
+        "external_operation_authorized": False,
+        "recalculation_results": arithmetic_results,
+        "decision_count": len(claims),
+        "required_check_count": len(checks),
+        "checks": "請求照合報告の構造・根拠記録・数値登録・固定確認・承認記録の対応",
+        "claim_truth_verified": False,
+    }
+    if not formal:
+        result["notice"] = ("正式な提出検査ではありません。"
+                            "--submission を付けた検査だけが正式検査です。")
+    return result
 
 
-def main():
-    parser=argparse.ArgumentParser()
-    parser.add_argument("control",type=Path)
-    parser.add_argument("report",type=Path)
-    parser.add_argument("--company-dir",type=Path)
-    parser.add_argument("--evidence-review",type=Path)
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="請求照合報告を検査します。正式検査は --submission 付きの実行です。")
+    parser.add_argument("control", type=Path)
+    parser.add_argument("report", type=Path)
     parser.add_argument("--work-report", action="store_true",
-                        help="Require the report format and declared number records for new work.")
-    parser.add_argument("--submission", type=Path, help="Check all five sections and the request saved before drafting. Includes --work-report.")
-    audience=parser.add_mutually_exclusive_group()
+                        help="構造・数値登録の確認のみ。正式な提出検査ではない。")
+    parser.add_argument("--submission", type=Path,
+                        help="着手時の依頼記録を指定する正式な提出検査。--work-report を含む。")
+    audience = parser.add_mutually_exclusive_group()
     audience.add_argument("--technical-details", action="store_true",
-                          help="The user explicitly requested a technical supplement.")
+                          help="利用者が技術補足を明示的に求めた場合のみ。")
     audience.add_argument("--display-only", action="store_true",
-                          help="Check standalone user-facing Markdown for internal terms.")
+                          help="利用者向け本文の内部用語だけを点検する。")
     audience.add_argument("--audit-draft", action="store_true",
-                          help="Review the status notice of one untested draft, without certifying submission.")
-    args=parser.parse_args()
+                          help="未検査下書きの表示を点検する。提出可否は判定しない。")
+    args = parser.parse_args(argv)
     try:
-        if args.company_dir is not None and not args.submission:
-            raise ValueError("会社用の検査には着手時の依頼記録が必要です。")
-        control=json.loads(args.control.read_text(encoding="utf-8-sig"))
-        report=args.report.read_bytes()
-        markdown=report.decode("utf-8-sig")
+        control = json.loads(args.control.read_text(encoding="utf-8-sig"))
+        markdown = args.report.read_bytes().decode("utf-8-sig")
         if args.audit_draft:
-            if args.evidence_review or args.work_report or args.submission:
+            if args.work_report or args.submission:
                 raise ValueError("Draft notice audit requires a separate run")
-            issues = display_issues(control, markdown) + draft_notice_issues(markdown, sections(markdown))
-            result = {"status": "needs_review" if issues else "draft_notice_checked", "issues": issues,
-                      "submission_checks_passed": False}
+            if not isinstance(control, dict):
+                raise ValueError("control must be an object")
+            issues = (display_issues(control, markdown)
+                      + draft_notice_issues(markdown, sections(markdown)))
+            result = {"status": "needs_review" if issues else "draft_notice_checked",
+                      "issues": issues, "check_scope": "audit_draft",
+                      "formal_submission_check": False,
+                      "submission_checks_passed": False,
+                      "notice": "下書き表示の点検であり、正式な提出検査ではありません。"}
         elif args.display_only:
-            if args.evidence_review or args.work_report or args.submission:
+            if args.work_report or args.submission:
                 raise ValueError("Report checks cannot be combined with --display-only")
-            issues=display_issues(control,markdown)
-            result={"status":"needs_review" if issues else "structural_checks_passed","issues":issues}
+            if not isinstance(control, dict):
+                raise ValueError("control must be an object")
+            issues = display_issues(control, markdown)
+            result = {"status": "needs_review" if issues else "structural_checks_passed",
+                      "issues": issues, "check_scope": "display_only",
+                      "formal_submission_check": False,
+                      "submission_checks_passed": False,
+                      "notice": "表示の点検であり、正式な提出検査ではありません。"}
         else:
-            review=json.loads(args.evidence_review.read_text(encoding="utf-8-sig")) if args.evidence_review else None
             request = None
             if args.submission:
                 request = json.loads(args.submission.read_text(encoding="utf-8-sig"))
                 if not isinstance(request, dict):
                     raise ValueError("A request record is required")
-            result=verify(
-                control, markdown, evidence_review=review, report_bytes=report,
-                technical_details=args.technical_details, work_report=args.work_report, submission=request, company_dir=args.company_dir,
-            )
-    except (OSError,ValueError,TypeError,KeyError,AttributeError) as error:
-        result={"status":"invalid_input","detail":str(error)}
-    if args.submission:
-        result["submission_checks_passed"] = result["status"] in {"structural_checks_passed", "market_review_checks_passed"}
-    sys.stdout.buffer.write((json.dumps(result,ensure_ascii=False,indent=2)+"\n").encode("utf-8"))
-    sys.exit({"draft_notice_checked":0,"structural_checks_passed":0,"market_review_checks_passed":0,"needs_review":1,"invalid_input":2}[result["status"]])
+            result = verify(control, markdown,
+                            technical_details=args.technical_details,
+                            work_report=args.work_report, submission=request)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        result = {"status": "invalid_input", "detail": str(error),
+                  "check_scope": "submission_formal" if args.submission else "not_formal",
+                  "formal_submission_check": bool(args.submission),
+                  "submission_checks_passed": False}
+    sys.stdout.buffer.write(
+        (json.dumps(result, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+    return {"draft_notice_checked": 0, "structural_checks_passed": 0,
+            "needs_review": 1, "invalid_input": 2}[result["status"]]
 
-if __name__=="__main__":
-    main()
 
+if __name__ == "__main__":
+    raise SystemExit(main())

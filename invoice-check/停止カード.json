@@ -1,0 +1,86 @@
+{
+  "pack": "invoice-check",
+  "version": "0.2.0-draft",
+  "note": "人間の追加回答があっても証拠欠如の項目は未確認のまま。確定数値のない項目と秘匿化のため伏せた値は区別する。",
+  "cards": [
+    {
+      "card_id": "INVOICE-MISMATCH",
+      "trigger": "数量・単価・金額・税が発注/納品と合わない",
+      "required_fields": [
+        "明細ID",
+        "差異"
+      ],
+      "stop_scope": "支払い承認への進行",
+      "question": "「明細{明細ID}が合いません。どちらが正しいですか」",
+      "options": [
+        "請求側を直す",
+        "発注側を確認する",
+        "理由付き例外を承認する"
+      ],
+      "owner": "経理担当",
+      "resume_condition": "根拠資料と人間の判断",
+      "prohibited": [
+        "差異を推測で埋める",
+        "許容差を勝手に適用する"
+      ]
+    },
+    {
+      "card_id": "INVOICE-BANK-CHANGE",
+      "trigger": "振込先口座の変更・新規取引先",
+      "required_fields": [
+        "取引先ID",
+        "確認経路"
+      ],
+      "stop_scope": "支払い関連の全工程",
+      "question": "「口座変更を検出しました。別経路で確認してください」",
+      "options": [
+        "既知の連絡先で確認する",
+        "保留する"
+      ],
+      "owner": "経理責任者",
+      "resume_condition": "別経路確認の記録",
+      "prohibited": [
+        "口座変更をそのまま登録する",
+        "支払いを実行する"
+      ]
+    },
+    {
+      "card_id": "INVOICE-DUPLICATE",
+      "trigger": "同一請求番号・同一明細キーの重複",
+      "required_fields": [
+        "請求番号",
+        "明細キー"
+      ],
+      "stop_scope": "支払い承認への進行",
+      "question": "「二重請求の疑いがあります」",
+      "options": [
+        "取消を確認する",
+        "別請求である根拠を示す"
+      ],
+      "owner": "経理担当",
+      "resume_condition": "取消・根拠の記録",
+      "prohibited": [
+        "重複を無視して進める"
+      ]
+    },
+    {
+      "card_id": "INVOICE-UNRECEIVED",
+      "trigger": "未検収・受領状態不明",
+      "required_fields": [
+        "明細ID",
+        "受領状態"
+      ],
+      "stop_scope": "支払い承認への進行",
+      "question": "「検収が確認できません」",
+      "options": [
+        "検収記録を示す",
+        "保留する"
+      ],
+      "owner": "発注担当",
+      "resume_condition": "検収記録",
+      "prohibited": [
+        "未検収を検収済みと書く"
+      ]
+    }
+  ]
+}

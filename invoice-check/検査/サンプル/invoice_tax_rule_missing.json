@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "case_id": "sample-001",
+  "as_of_date": "2026-12-21",
+  "tolerances": [],
+  "invoice": {
+    "source_id": "INV-DOC-001",
+    "vendor_id": "V-001",
+    "invoice_number": "INV-2026-001",
+    "currency": "JPY",
+    "issue_date": "2026-12-20",
+    "payment_due_date": "2027-01-31",
+    "bank_account_hash": "sha256:4ec3321d64e8abc5275f8a8780b14e97390725cf02ba64edf86effadfd7ead82",
+    "lines": [
+      {
+        "line_id": "L1",
+        "description": "架空の部品A",
+        "quantity": "10",
+        "unit_price": "1000",
+        "currency": "JPY",
+        "tax_category": "standard",
+        "tax_rate": "0.10",
+        "amount": "10000",
+        "order_line_id": "PO-L1",
+        "delivery_line_id": "DL-L1"
+      },
+      {
+        "line_id": "L2",
+        "description": "架空の食品B",
+        "quantity": "5",
+        "unit_price": "2000",
+        "currency": "JPY",
+        "tax_category": "reduced",
+        "tax_rate": "0.08",
+        "amount": "10000",
+        "order_line_id": "PO-L2",
+        "delivery_line_id": "DL-L2"
+      }
+    ],
+    "stated_subtotal_excl_tax": "20000",
+    "stated_tax_by_category": [
+      {
+        "tax_category": "standard",
+        "tax_rate": "0.10",
+        "taxable_amount": "10000",
+        "tax_amount": "1000"
+      },
+      {
+        "tax_category": "reduced",
+        "tax_rate": "0.08",
+        "taxable_amount": "10000",
+        "tax_amount": "800"
+      }
+    ],
+    "stated_total_incl_tax": "21800"
+  },
+  "purchase_order": {
+    "source_id": "PO-DOC-001",
+    "vendor_id": "V-001",
+    "currency": "JPY",
+    "lines": [
+      {
+        "line_id": "PO-L1",
+        "quantity": "10",
+        "unit_price": "1000",
+        "currency": "JPY",
+        "tax_category": "standard",
+        "tax_rate": "0.10"
+      },
+      {
+        "line_id": "PO-L2",
+        "quantity": "5",
+        "unit_price": "2000",
+        "currency": "JPY",
+        "tax_category": "reduced",
+        "tax_rate": "0.08"
+      }
+    ]
+  },
+  "delivery": {
+    "source_id": "DL-DOC-001",
+    "vendor_id": "V-001",
+    "lines": [
+      {
+        "line_id": "DL-L1",
+        "received_quantity": "10",
+        "accepted_quantity": "10",
+        "receipt_status": "received",
+        "acceptance_status": "accepted"
+      },
+      {
+        "line_id": "DL-L2",
+        "received_quantity": "5",
+        "accepted_quantity": "5",
+        "receipt_status": "received",
+        "acceptance_status": "accepted"
+      }
+    ]
+  },
+  "bank_account": {
+    "registered_hash": "sha256:4ec3321d64e8abc5275f8a8780b14e97390725cf02ba64edf86effadfd7ead82",
+    "change_confirmation": null
+  },
+  "past_invoice_keys": [
+    "V-001|INV-2026-000",
+    "V-001|INV-2026-000|L1"
+  ],
+  "unreadable_fields": []
+}

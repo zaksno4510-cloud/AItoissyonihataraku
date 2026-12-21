@@ -17,7 +17,7 @@ def check(control,blocks,issue):
     judgment=plain("。".join(blocks.get("AIの判断",[])))
     states=[v for v in fixed.values() if isinstance(v,dict)]
     pending=any(row.get("status")=="open" for row in states)
-    invoice=control.get("card_id")=="G-W03"
+    invoice=control.get("card_id") in ("invoice-check","G-W03")
     pair=fixed.get("PAIR_MATCH")
     if isinstance(pair,dict) and pair.get("status") in {"checked","open"}:
         values=pair.get("values")

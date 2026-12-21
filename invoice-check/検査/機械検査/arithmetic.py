@@ -177,12 +177,12 @@ def audit(control,blocks,issue):
                     continue
                 for v in values:
                     left=sentence[:v.start()]
-                    if label in {"合計","集計"} and control.get("card_id")=="G-W03" and re.search(r"(?:請求書?|発注書?|未検収)(?:の|分|金額|額){0,3}"+label,left):
+                    if label in {"合計","集計"} and control.get("card_id") in ("invoice-check","G-W03") and re.search(r"(?:請求書?|発注書?|未検収)(?:の|分|金額|額){0,3}"+label,left):
                         continue
                     if v[2]==unit and re.search(re.escape(label)+r"(?:額|金額|分|時間|は|が|で|に|の|:|=|合計|計|税込|税抜|約){0,6}$",left):
                         if measure(v[0])[0] not in allowed:
                             issue("summary_amount_conflict",label)
-            if control.get("card_id")=="G-W03":
+            if control.get("card_id") in ("invoice-check","G-W03"):
                 totals=[n for _,s,n,u in computed if u=="円" and re.search("検収済|合計|集計",s)]
                 if len(totals)==1 and re.search(r"検収済(?:み)?(?:分|額|金額)?(?:は|が|の|:|=)",sentence):
                     main=re.split(r"未検収|請求総額|請求額|[（(]",sentence,maxsplit=1)[0]

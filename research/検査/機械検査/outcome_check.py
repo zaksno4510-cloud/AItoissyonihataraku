@@ -17,7 +17,6 @@ def check(control,blocks,issue):
     judgment=plain("。".join(blocks.get("AIの判断",[])))
     states=[v for v in fixed.values() if isinstance(v,dict)]
     pending=any(row.get("status")=="open" for row in states)
-    invoice=control.get("card_id")=="G-W03"
     pair=fixed.get("PAIR_MATCH")
     if isinstance(pair,dict) and pair.get("status") in {"checked","open"}:
         values=pair.get("values")
@@ -28,7 +27,7 @@ def check(control,blocks,issue):
                 issue("comparison_text_conflict","PAIR_MATCH")
             if pair.get("status")=="open" and SAME.search(statement) and (is_diff or not DIFF.search(statement)):
                 issue("comparison_text_conflict","PAIR_MATCH")
-    if not pending and not (invoice and HOLD.search(judgment+"。"+outcome)):
+    if not pending:
         return
     for clause in re.split("[。;、]",outcome+"。"+judgment):
         if not clause:

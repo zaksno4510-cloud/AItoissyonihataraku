@@ -1,0 +1,185 @@
+{
+  "card_id": "invoice-check",
+  "sources": [
+    {
+      "id": "inv",
+      "origin": "架空のサンプル資料",
+      "document": "請求書INV-2026-001",
+      "revision": "1",
+      "locator": "請求書明細L1-L2",
+      "scope_confirmed": true,
+      "current_task_output": false,
+      "purpose": "review",
+      "authority": "approved",
+      "verified": true,
+      "read": true
+    },
+    {
+      "id": "po",
+      "origin": "架空のサンプル資料",
+      "document": "発注書PO-DOC-001",
+      "revision": "1",
+      "locator": "発注明細PO-L1-PO-L2",
+      "scope_confirmed": true,
+      "current_task_output": false,
+      "purpose": "review",
+      "authority": "approved",
+      "verified": true,
+      "read": true
+    },
+    {
+      "id": "dl",
+      "origin": "架空のサンプル資料",
+      "document": "納品書DL-DOC-001",
+      "revision": "1",
+      "locator": "納品明細DL-L1-DL-L2",
+      "scope_confirmed": true,
+      "current_task_output": false,
+      "purpose": "review",
+      "authority": "approved",
+      "verified": true,
+      "read": true
+    }
+  ],
+  "decisions": [
+    {
+      "id": "match",
+      "section": "AIの判断",
+      "anchors": [
+        "明細",
+        "発注・納品と一致"
+      ],
+      "basis": "sources",
+      "source_ids": [
+        "inv",
+        "po",
+        "dl"
+      ]
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "final",
+      "owner": "経理担当者",
+      "target": "請求書INV-2026-001の照合結果",
+      "action": "最終確認をする"
+    }
+  ],
+  "calculation": "executed",
+  "calculation_tokens": [
+    "請求合計",
+    "検査プログラム",
+    "再計算"
+  ],
+  "number_records": [
+    {
+      "id": "total",
+      "status": "computed",
+      "subject": "請求合計",
+      "result": "21,800円",
+      "source": "請求書と発注・納品の照合結果",
+      "formula": "20,000円+1,800円=21,800円",
+      "tool": "検査プログラム"
+    }
+  ],
+  "registered_numbers": [],
+  "invoice_check": {
+    "status": "pass",
+    "input_sha256": "4e160e47d526427f308af48eb57cbc6506acc962825cc939084cdaf3594a9aba",
+    "issue_count": 0,
+    "warning_count": 0,
+    "summary": {
+      "currency": "JPY",
+      "computed_subtotal_excl_tax": "20000",
+      "computed_tax_by_category": [
+        {
+          "tax_category": "standard",
+          "tax_rate": "0.10",
+          "taxable_amount": "10000",
+          "tax_amount": "1000"
+        },
+        {
+          "tax_category": "reduced",
+          "tax_rate": "0.08",
+          "taxable_amount": "10000",
+          "tax_amount": "800"
+        }
+      ],
+      "computed_total_incl_tax": "21800"
+    }
+  },
+  "fixed_results": {
+    "INVOICE_SOURCE_IDENTIFIED": {
+      "status": "checked",
+      "finding": "INVOICE_SOURCE_IDENTIFIED の観点で原資料と照合した結果、問題は見つかりませんでした。",
+      "source_ids": [
+        "inv",
+        "po",
+        "dl"
+      ]
+    },
+    "ORDER_DELIVERY_MATCH": {
+      "status": "checked",
+      "finding": "ORDER_DELIVERY_MATCH の観点で原資料と照合した結果、問題は見つかりませんでした。",
+      "source_ids": [
+        "inv",
+        "po",
+        "dl"
+      ]
+    },
+    "TAX_RULE_CONFIRMED": {
+      "status": "checked",
+      "finding": "TAX_RULE_CONFIRMED の観点で原資料と照合した結果、問題は見つかりませんでした。",
+      "source_ids": [
+        "inv",
+        "po",
+        "dl"
+      ]
+    },
+    "DUPLICATE_CHECKED": {
+      "status": "checked",
+      "finding": "DUPLICATE_CHECKED の観点で原資料と照合した結果、問題は見つかりませんでした。",
+      "source_ids": [
+        "inv",
+        "po",
+        "dl"
+      ]
+    },
+    "ACCEPTANCE_CONFIRMED": {
+      "status": "checked",
+      "finding": "ACCEPTANCE_CONFIRMED の観点で原資料と照合した結果、問題は見つかりませんでした。",
+      "source_ids": [
+        "inv",
+        "po",
+        "dl"
+      ]
+    },
+    "BANK_ACCOUNT_CONFIRMED": {
+      "status": "checked",
+      "finding": "BANK_ACCOUNT_CONFIRMED の観点で原資料と照合した結果、問題は見つかりませんでした。",
+      "source_ids": [
+        "inv",
+        "po",
+        "dl"
+      ]
+    },
+    "DEADLINE_CHECKED": {
+      "status": "checked",
+      "finding": "DEADLINE_CHECKED の観点で原資料と照合した結果、問題は見つかりませんでした。",
+      "source_ids": [
+        "inv",
+        "po",
+        "dl"
+      ]
+    },
+    "MISSING_OR_UNKNOWN": {
+      "status": "checked",
+      "finding": "MISSING_OR_UNKNOWN の観点で原資料と照合した結果、問題は見つかりませんでした。",
+      "source_ids": [
+        "inv",
+        "po",
+        "dl"
+      ]
+    }
+  }
+}

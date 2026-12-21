@@ -1,0 +1,55 @@
+{
+  "cards": {
+    "MR-01": {
+      "checks": [
+        "SOURCE_OWNER",
+        "MISSING_OR_UNKNOWN",
+        "DATE_AND_VERSION",
+        "INDEPENDENT_SOURCE",
+        "NUMBER_SCOPE",
+        "STAGE_SCOPE"
+      ],
+      "evidence_review_required": true,
+      "hold_and_handoff": "原典が読めない、対象・時点・段階が原文で裏付けられない判断は未確認として保留し、必要な原典と確認先を次にお願いすることに残す。",
+      "title": "市場調査"
+    },
+    "RESEARCH": {
+      "checks": [
+        "SOURCE_OWNER",
+        "MISSING_OR_UNKNOWN",
+        "DATE_AND_VERSION",
+        "INDEPENDENT_SOURCE",
+        "NUMBER_SCOPE"
+      ],
+      "evidence_review_required": false,
+      "hold_and_handoff": "根拠資料が読めない、対象・時点が合わない判断は未確認として保留し、必要な資料と確認先を次にお願いすることに残す。",
+      "title": "一般の調べもの"
+    }
+  },
+  "checks": {
+    "DATE_AND_VERSION": {
+      "label": "対象・時点・版：資料の対象、対象時点、公開日・版が判断の対象と一致し、古い版や別対象の資料で断定していないか"
+    },
+    "INDEPENDENT_SOURCE": {
+      "label": "独立した資料：転載・転記・共同発表を別資料として数えず、起点の異なる資料で裏付けているか（起点が一つしかない場合はその旨を明記しているか）"
+    },
+    "MISSING_OR_UNKNOWN": {
+      "label": "未確認と調査範囲：分からない項目をゼロ・該当なしと扱わず未確認として残し、観測できた範囲を超えて全体を推定していないか"
+    },
+    "NUMBER_SCOPE": {
+      "label": "数値の範囲と単位：目標と実績、累計と単年、全体と一部を分け、分母・単位・対象範囲が不明な数値を断定に使っていないか"
+    },
+    "SOURCE_OWNER": {
+      "label": "出所と独立性：決め手の資料の出所（発行元・原典かどうか）を確かめ、自己申告・共同発表・転載を独立した裏付けとして扱っていないか"
+    },
+    "STAGE_SCOPE": {
+      "label": "段階の区別：計画・検討・実証・デモと、導入済み・稼働中を区別し、見出しだけで段階を引き上げていないか"
+    }
+  },
+  "company_manual": "not_in_scope_standalone",
+  "market_guard_scope": "価格比較（市場価格の推移・比較）専用です。汎用の調べものには使いません。",
+  "pack": "research",
+  "purpose_required": true,
+  "scope_note": "調べもの業務だけのルールです。他業務のカード・判断基準は含みません。会社専用手順書の照合はこの単体パックの対象外です。",
+  "version": "research-standalone-1"
+}

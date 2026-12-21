@@ -1,0 +1,140 @@
+{
+  "case_id": "sample-aozora",
+  "version": "1",
+  "request_text": "架空の会社あおぞら製作所について、国内売上高と新設備の導入段階を調べてください。判断に使える形で、出典と未確認事項も示してください。",
+  "request_sha256": "635b458640ac32c7c68ab77d239f6a0ec05292358a794562fec28a9c8587a0c3",
+  "items": [
+    {
+      "id": "sales",
+      "section": "AIの判断",
+      "anchors": [
+        "国内売上高"
+      ]
+    },
+    {
+      "id": "stage",
+      "section": "AIの判断",
+      "anchors": [
+        "導入段階"
+      ]
+    }
+  ],
+  "expected_item_ids": [
+    "sales",
+    "stage"
+  ],
+  "expected_decision_ids": [
+    "d1",
+    "d2"
+  ],
+  "expected_number_ids": [
+    "n1"
+  ],
+  "expected_check_ids": [
+    "c1"
+  ],
+  "required_sources": [
+    "s1",
+    "s2"
+  ],
+  "required_calculations": [],
+  "required_checks": [
+    "c1"
+  ],
+  "fixed_plan": {
+    "card_id": "MR-01",
+    "version": "research-standalone-1",
+    "rules_sha256": "3665901d5731337d0060f29eedd3bfef573003b3a8c30258edefd592fb9eea24",
+    "checks": [
+      "SOURCE_OWNER",
+      "MISSING_OR_UNKNOWN",
+      "DATE_AND_VERSION",
+      "INDEPENDENT_SOURCE",
+      "NUMBER_SCOPE",
+      "STAGE_SCOPE"
+    ]
+  },
+  "requirements_review": {
+    "schema_version": 1,
+    "case_id": "sample-aozora",
+    "version": "1",
+    "purpose_required": true,
+    "purpose_review": {
+      "case_id": "sample-aozora",
+      "version": "1",
+      "revision": "1",
+      "required": true,
+      "objectives": [
+        {
+          "id": "o1",
+          "label": "国内売上高と導入段階の確認",
+          "origin": "user",
+          "details": [
+            {
+              "label": "用途",
+              "value": "判断材料",
+              "origin": "user"
+            }
+          ]
+        }
+      ],
+      "perspectives": [
+        {
+          "id": "p1",
+          "label": "数値と段階",
+          "origin": "proposal",
+          "objective_ids": [
+            "o1"
+          ],
+          "details": [
+            {
+              "label": "詳細",
+              "value": "出典と未確認事項",
+              "origin": "proposal"
+            }
+          ],
+          "reason": "断定の範囲を決めるため"
+        }
+      ],
+      "approval": {
+        "case_id": "sample-aozora",
+        "version": "1",
+        "revision": "1",
+        "digest": "1c7f8e6f72f75295595965bab17c35bf32016041d24b390cd9ce9c479031e186",
+        "kind": "user_answer",
+        "by": "依頼者（架空サンプル）",
+        "locator": "依頼文（架空サンプル）"
+      }
+    },
+    "requirements": [
+      {
+        "id": "r1",
+        "label": "調査の目的",
+        "revision": "1",
+        "state": "confirmed",
+        "value": "国内売上高と導入段階を判断材料にする",
+        "source": {
+          "kind": "user_answer",
+          "by": "依頼者（架空サンプル）",
+          "locator": "依頼文（架空サンプル）"
+        }
+      }
+    ],
+    "work": [
+      {
+        "id": "w1",
+        "kind": "research",
+        "label": "調べもの",
+        "requires": [
+          "r1"
+        ],
+        "basis_revisions": {
+          "r1": "1"
+        }
+      }
+    ]
+  },
+  "report_work_ids": [
+    "w1"
+  ]
+}

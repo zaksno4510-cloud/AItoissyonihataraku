@@ -1,4 +1,11 @@
-"""Read-only checks of the recorded requirements for each piece of proposed work."""
+"""Read-only checks of the recorded requirements for research work.
+
+Purpose confirmation is mandatory in this pack: omitting
+purpose_required or the purpose record leaves every work item at
+purpose_pending instead of ready.  The purpose digest check detects
+change only; it does not verify the approver's identity (see
+check_purpose.py).
+"""
 import argparse
 import json
 from pathlib import Path
@@ -145,8 +152,9 @@ def check(data, *, scope=None):
         raise ValueError("Requirements belong to a different case or version")
 
     purpose = check_purpose(data['purpose_review'], (case_id, version)) if 'purpose_review' in data else None
-    if data.get('purpose_required') is True and (purpose is None or purpose['status']=='not_required'):
-        purpose = {'status':'purpose_pending'}
+    if data.get('purpose_required') is not True or purpose is None or purpose['status']=='not_required':
+        purpose = {'status':'purpose_pending', 'approval_identity_verified': False,
+                   'notice': '調べものでは目的確認が必須です。省略した場合は確認待ちとして扱います。'}
     requirements = index(data["requirements"])
     work = index(data["work"])
     if not work:
@@ -180,8 +188,10 @@ def check(data, *, scope=None):
             for dep in unresolved:
                 if answers[dep] in {"missing", "conflict"}:
                     open_questions.setdefault(dep, []).append(label)
-        elif "basis_revisions" in item and item["basis_revisions"] != current:
-            row.update(action=None, status="requirements_changed")
+        elif "basis_revisions" not in item:
+            row.update(action="ASK", status="basis_revisions_missing")
+        elif item["basis_revisions"] != current:
+            row.update(action="ASK", status="requirements_changed")
         results.append(row)
 
     questions = []
@@ -235,6 +245,8 @@ def main():
         sys.stdout.buffer.write((json.dumps(result, ensure_ascii=False) + "\n").encode("utf-8"))
         sys.exit(2)
     sys.stdout.buffer.write((json.dumps(result, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+    # 0 only when every work item is ready; pending work is not a pass.
+    sys.exit(0 if all(item["status"] == "ready" for item in result["work"]) else 1)
 
 
 if __name__ == "__main__":

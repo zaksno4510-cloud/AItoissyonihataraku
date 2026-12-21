@@ -1,0 +1,150 @@
+{
+  "case_id": "sample-001",
+  "version": "1",
+  "items": [
+    {
+      "id": "conclusion_total",
+      "section": "結論",
+      "anchors": [
+        "請求合計",
+        "一致"
+      ]
+    },
+    {
+      "id": "judgment_match",
+      "section": "AIの判断",
+      "anchors": [
+        "明細",
+        "発注・納品と一致"
+      ]
+    }
+  ],
+  "required_calculations": [
+    "total"
+  ],
+  "required_sources": [
+    "inv",
+    "po",
+    "dl"
+  ],
+  "required_checks": [
+    "final"
+  ],
+  "fixed_plan": {
+    "card_id": "invoice-check",
+    "rules_sha256": "619961a18ab0f9a39e1893a42233ceb5012e950757b8746e48047f6621f492db",
+    "checks": [
+      "INVOICE_SOURCE_IDENTIFIED",
+      "ORDER_DELIVERY_MATCH",
+      "TAX_RULE_CONFIRMED",
+      "DUPLICATE_CHECKED",
+      "ACCEPTANCE_CONFIRMED",
+      "BANK_ACCOUNT_CONFIRMED",
+      "DEADLINE_CHECKED",
+      "MISSING_OR_UNKNOWN"
+    ]
+  },
+  "requirements_review": {
+    "schema_version": 1,
+    "case_id": "sample-001",
+    "version": "1",
+    "purpose_required": true,
+    "purpose_review": {
+      "case_id": "sample-001",
+      "version": "1",
+      "revision": "1",
+      "required": true,
+      "objectives": [
+        {
+          "id": "o1",
+          "label": "請求書と発注・納品の照合",
+          "origin": "user",
+          "details": [
+            {
+              "label": "対象",
+              "value": "架空の請求書INV-2026-001",
+              "origin": "user"
+            }
+          ]
+        }
+      ],
+      "perspectives": [
+        {
+          "id": "p1",
+          "label": "金額・税・口座・重複の確認",
+          "origin": "proposal",
+          "objective_ids": [
+            "o1"
+          ],
+          "reason": "支払い判断の材料にするため",
+          "details": [
+            {
+              "label": "範囲",
+              "value": "明細・税・検収・口座・期限",
+              "origin": "interpretation"
+            }
+          ]
+        }
+      ],
+      "approval": {
+        "case_id": "sample-001",
+        "version": "1",
+        "revision": "1",
+        "digest": "b187daa6553194de0a34c1ae98aa6aa7b7fa0328ace0e46e230b647df0ff449c",
+        "kind": "user_answer",
+        "by": "経理担当者",
+        "locator": "sample-message-1"
+      }
+    },
+    "requirements": [
+      {
+        "id": "tax_rule",
+        "label": "税の丸め方式と丸め単位",
+        "revision": "1",
+        "state": "confirmed",
+        "value": "切り捨て・税区分別合計単位・税抜",
+        "source": {
+          "kind": "user_answer",
+          "by": "経理担当者",
+          "locator": "sample-message-1"
+        }
+      }
+    ],
+    "work": [
+      {
+        "id": "invoice_check_work",
+        "kind": "routine",
+        "label": "請求照合",
+        "requires": [
+          "tax_rule"
+        ],
+        "basis_revisions": {
+          "tax_rule": "1"
+        }
+      }
+    ]
+  },
+  "report_work_ids": [
+    "invoice_check_work"
+  ],
+  "approvals": [
+    {
+      "kind": "purpose",
+      "case_id": "sample-001",
+      "approver": "経理担当者",
+      "utterance_ref": "sample-message-1",
+      "approved_at": "2026-12-21T09:00:00+09:00",
+      "scope": "請求照合の目的",
+      "subject_sha256": "b187daa6553194de0a34c1ae98aa6aa7b7fa0328ace0e46e230b647df0ff449c"
+    },
+    {
+      "kind": "work",
+      "case_id": "sample-001",
+      "approver": "経理担当者",
+      "utterance_ref": "sample-message-2",
+      "approved_at": "2026-12-21T09:05:00+09:00",
+      "scope": "請求照合の作業範囲",
+      "subject_sha256": "07c3cfb2db22d8ae9cb4022559f08af126d70b49fe16c41679b46d57a4b2bad2"
+    }
+  ]
+}

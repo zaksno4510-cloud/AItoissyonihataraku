@@ -13,6 +13,7 @@ from check_evidence import verify_market_evidence
 from report_numbers import verify_numbers
 from submission import check_authority, check_stages, check_handoff_rows, check_repeated_explanation
 import fixed_checks, arithmetic, outcome_check, company_consistency
+from claim_inventory import check_claim_inventory
 from submission import NOTICE, check_submission, draft_notice_issues, check_intake_records
 
 SECTION=re.compile(r"^\s*(?:>\s*)?(?:#{1,6}\s*)?\*\*(結論|技術面の確認|AIの判断(?:と根拠)?|対応した内容(?:・計算方法)?|AIが間違いやすいところ|次にお願いすること|出典)\*\*(.*)$")
@@ -105,7 +106,7 @@ INTERNAL_REPORT_TEXT = re.compile(
     r"deadline_check|deadline_control|allows_draft|revocation_notices|authorized_approvers|"
     r"deadline_(?:change|control|scope|elapsed|unchanged|case_version|approver|for_version)[a-z_]*|"
     r"action_authority_unverified|actions_contradicted|calculation_record_missing|calculation_trace_missing|check_purpose\.py|decision_anchor_missing|decision_evidence_missing|decision_inventory_missing|decision_missing_or_ambiguous|draft_notice_checked|draft_notice_on_submission|evidence_locator_missing|handoff_row_count|intake_items_missing|intake_record_missing|internal_inspection_details_visible|market_claim_not_supported|market_claim_review_missing|market_evidence_passage_mismatch|market_evidence_passage_missing|market_evidence_review_missing|market_evidence_review_stale|market_locator_mismatch|market_operating_stage_unsupported|market_report_not_supported|market_source_metadata_missing|market_source_not_displayed|market_source_status_missing|market_sources_section_missing|market_stage_requires_source|multiple_owners_on_row|no_action_line_required|number_inventory_conflicts_with_calculation|number_inventory_missing|number_record_incomplete|number_trace_missing|owner_needs_single_row|repeated_explanation|report_order_or_count_wrong|request_item_missing|required_check_missing|required_section_missing|required_technical_inventory_missing|section_empty_or_placeholder|submission\.py|task_basis_not_visible|unread_or_ineligible_source|unverified_not_visible|verify_catalog\.py|"
-    r"recorded_deadline_unverified|needs_review|draft_ready|draft_plan|"
+    r"recorded_deadline_unverified|needs_review|draft_ready|draft_plan|claim_inventory\.py|structural_only_not_submission|display_only_checked_not_submission|unregistered_(?:number|claim)[a-z_]*|expected_inventory_[a-z_]+|purpose_confirmation_required|request_text_[a-z_]+|company_check_not_in_scope|not_in_scope_standalone|approval_record_digest_matches|approval_identity_verified|rules_manifest_matches|"
     r"work_scope_[a-z_]+|case_confirmation_pending|work_scope\\.py|draft_notice_[a-z_]+|intake_record_missing|calculation_record_missing|submission_checks_passed|structural_checks_passed|market_review_checks_passed|invalid_input|"
     r"market_(?:plan|comparison|row|series|scope|span|chart|conditions|output|period|month|year|base|original|point|answer|direction|rate|evidence|operating|claim|report|source)[a-z_]+|"
     r"evidence_locator_missing|required_check_missing|required_technical_inventory_missing|technical_review_required|"
@@ -271,6 +272,8 @@ def verify(control, markdown, *, evidence_review=None, report_bytes=None, techni
         if not blocks.get("結論"):
             issue("required_section_missing", "結論")
         verify_numbers(control, blocks, issue, has_all, actual_link)
+        if submission is None:
+            check_claim_inventory(None, control, blocks, issue, has_all)
         arithmetic_results=arithmetic.audit(control,blocks,issue)
         outcome_check.check(control,blocks,issue)
     if market:
@@ -283,15 +286,27 @@ def verify(control, markdown, *, evidence_review=None, report_bytes=None, techni
         check_stages(blocks,review_rows,evidence_review,sources,issue)
     if submission is not None:
         fixed_scope = fixed_checks.review(control,submission,sources,checks,blocks,issue)
-        bound=submission.get("company_pair_id")
-        company=company_consistency.verify(company_dir,control["card_id"],bound)
-        if not company["usable"]:
-            issue("company_manual_conflict")
-        elif company["status"] not in ("base_only","outside_company_cards") and not bound:
-            issue("company_binding_missing")
-        if any(key in submission for key in ("requirements_review","report_work_ids")) or submission.get("requirements_required"):
-            from work_scope import check_delivery
-            check_delivery(submission, issue)
+        # Company-manual consistency is out of scope for this standalone
+        # pack.  Not asking for it is recorded explicitly; asking for it
+        # fails instead of passing unverified.
+        if company_dir is not None or submission.get("company_pair_id"):
+            company=company_consistency.verify(company_dir,control["card_id"],submission.get("company_pair_id"))
+            issue("company_check_not_in_scope")
+        else:
+            company={"status":"not_in_scope_standalone","usable":False,
+                     "guidance":"会社専用手順書の照合はこの単体パックの対象外です。照合済みとして扱いません。"}
+        # Purpose confirmation is mandatory for research submissions:
+        # omitting purpose_required / the purpose record cannot pass.
+        requirements_review=submission.get("requirements_review")
+        purpose_review=requirements_review.get("purpose_review") if isinstance(requirements_review,dict) else None
+        if (not isinstance(requirements_review,dict)
+                or requirements_review.get("purpose_required") is not True
+                or not isinstance(purpose_review,dict)
+                or purpose_review.get("required") is not True):
+            issue("purpose_confirmation_required")
+        from work_scope import check_delivery
+        check_delivery(submission, issue)
+        check_claim_inventory(submission, control, blocks, issue, has_all)
         check_submission(submission, blocks, headings, issue, has_all, index)
         check_intake_records(submission, control, claims, blocks, issue, index)
         action_rows = sections(markdown, keep_rows=True).get("次にお願いすること", [])
@@ -300,13 +315,24 @@ def verify(control, markdown, *, evidence_review=None, report_bytes=None, techni
         check_repeated_explanation(blocks, issue)
         if NOTICE in markdown:
             issue("draft_notice_on_submission")
-    status = "needs_review" if issues else (
-        "market_review_checks_passed" if market else "structural_checks_passed"
-    )
-    return {"status":status,"issues":issues,
+    if issues:
+        status = "needs_review"
+    elif submission is not None:
+        status = "market_review_checks_passed" if market else "structural_checks_passed"
+    else:
+        # --work-report alone (or no flag) is a structural comparison
+        # against registered records only.  It is not a formal
+        # submission check and must never read as a pass.
+        status = "structural_only_not_submission"
+    result = {"status":status,"issues":issues,
             "company":company,"recalculation_results":arithmetic_results,
             "fixed_scope":fixed_scope if submission is not None else "not_run","decision_count":len(claims),"required_check_count":len(checks),
-            "checks":"出力との対応・出典の記録・確認事項の件数と文面","claim_truth_verified":False}
+            "checks":"出力との対応・出典の記録・確認事項の件数と文面","claim_truth_verified":False,
+            "formal_submission_check":submission is not None,
+            "submission_checks_passed":bool(submission is not None and not issues)}
+    if submission is None:
+        result["notice"]="正式な提出検査ではありません。登録済み記録との構造照合のみです。正式提出には --submission 付きで検査してください。"
+    return result
 
 
 def main():
@@ -316,7 +342,7 @@ def main():
     parser.add_argument("--company-dir",type=Path)
     parser.add_argument("--evidence-review",type=Path)
     parser.add_argument("--work-report", action="store_true",
-                        help="Require the report format and declared number records for new work.")
+                        help="Structural comparison against registered records only. NOT a formal submission check; use --submission for that.")
     parser.add_argument("--submission", type=Path, help="Check all five sections and the request saved before drafting. Includes --work-report.")
     audience=parser.add_mutually_exclusive_group()
     audience.add_argument("--technical-details", action="store_true",
@@ -337,12 +363,14 @@ def main():
                 raise ValueError("Draft notice audit requires a separate run")
             issues = display_issues(control, markdown) + draft_notice_issues(markdown, sections(markdown))
             result = {"status": "needs_review" if issues else "draft_notice_checked", "issues": issues,
-                      "submission_checks_passed": False}
+                      "formal_submission_check": False, "submission_checks_passed": False}
         elif args.display_only:
             if args.evidence_review or args.work_report or args.submission:
                 raise ValueError("Report checks cannot be combined with --display-only")
             issues=display_issues(control,markdown)
-            result={"status":"needs_review" if issues else "structural_checks_passed","issues":issues}
+            result={"status":"needs_review" if issues else "display_only_checked_not_submission","issues":issues,
+                      "formal_submission_check":False,"submission_checks_passed":False,
+                      "notice":"表示文面の点検のみです。正式な提出検査ではありません。"}
         else:
             review=json.loads(args.evidence_review.read_text(encoding="utf-8-sig")) if args.evidence_review else None
             request = None
@@ -356,10 +384,11 @@ def main():
             )
     except (OSError,ValueError,TypeError,KeyError,AttributeError) as error:
         result={"status":"invalid_input","detail":str(error)}
-    if args.submission:
-        result["submission_checks_passed"] = result["status"] in {"structural_checks_passed", "market_review_checks_passed"}
+    result.setdefault("formal_submission_check", bool(args.submission))
+    result["submission_checks_passed"] = bool(
+        args.submission and result["status"] in {"structural_checks_passed", "market_review_checks_passed"})
     sys.stdout.buffer.write((json.dumps(result,ensure_ascii=False,indent=2)+"\n").encode("utf-8"))
-    sys.exit({"draft_notice_checked":0,"structural_checks_passed":0,"market_review_checks_passed":0,"needs_review":1,"invalid_input":2}[result["status"]])
+    sys.exit({"draft_notice_checked":0,"display_only_checked_not_submission":0,"structural_only_not_submission":0,"structural_checks_passed":0,"market_review_checks_passed":0,"needs_review":1,"invalid_input":2}[result["status"]])
 
 if __name__=="__main__":
     main()

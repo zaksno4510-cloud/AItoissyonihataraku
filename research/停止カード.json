@@ -1,0 +1,66 @@
+{
+  "pack": "research",
+  "version": "0.2.0-draft",
+  "note": "人間の追加回答があっても証拠欠如の項目は未確認のまま。確定数値のない項目と秘匿化のため伏せた値は区別する。",
+  "cards": [
+    {
+      "card_id": "RESEARCH-CONDITION",
+      "trigger": "結論を左右する条件（対象・期間・地域・単位・分母）が未定",
+      "required_fields": [
+        "条件",
+        "選択肢"
+      ],
+      "stop_scope": "本調査の着手",
+      "question": "「条件で結論が変わります。どれにしますか」",
+      "options": [
+        "選択肢から選ぶ",
+        "方法比較まで進める"
+      ],
+      "owner": "依頼者",
+      "resume_condition": "条件の明示承認",
+      "prohibited": [
+        "条件を推測して本調査する"
+      ]
+    },
+    {
+      "card_id": "RESEARCH-SOURCE",
+      "trigger": "原典未取得、転載のみ、出典不明",
+      "required_fields": [
+        "主張",
+        "資料"
+      ],
+      "stop_scope": "断定",
+      "question": "「原典が確認できません。未確認として残します」",
+      "options": [
+        "原典を探す",
+        "未確認で報告する"
+      ],
+      "owner": "担当者",
+      "resume_condition": "原典の取得と照合",
+      "prohibited": [
+        "二次情報を一次と書く",
+        "計画・実証を導入済みと書く"
+      ]
+    },
+    {
+      "card_id": "RESEARCH-NUMBER",
+      "trigger": "分母・単位・対象時点が不明な数値",
+      "required_fields": [
+        "数値",
+        "分母",
+        "単位"
+      ],
+      "stop_scope": "割合・比較の提示",
+      "question": "「分母が分からないため割合は出せません」",
+      "options": [
+        "分母を確認する",
+        "数値のみ未確認で残す"
+      ],
+      "owner": "担当者",
+      "resume_condition": "分母・単位の根拠",
+      "prohibited": [
+        "分母不明で割合を出す"
+      ]
+    }
+  ]
+}

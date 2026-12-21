@@ -1,0 +1,135 @@
+{
+  "card_id": "MR-01",
+  "calculation": "not_needed",
+  "sources": [
+    {
+      "id": "s1",
+      "origin": "あおぞら製作所（架空）の公表ページ",
+      "document": "公表資料",
+      "revision": "2026年4月版",
+      "locator": "売上高の節",
+      "scope_confirmed": true,
+      "current_task_output": false,
+      "purpose": "reference",
+      "authority": "published",
+      "verified": true,
+      "read": true,
+      "root_id": "aozora-sales-release",
+      "publisher": "あおぞら製作所",
+      "publication_or_revision": "2026年4月版",
+      "target_period": "対象時点2025年度",
+      "retrieved_at": "取得確認日2026年12月21日",
+      "url": "https://example.invalid/aozora/sales"
+    },
+    {
+      "id": "s2",
+      "origin": "あおぞら製作所（架空）の公表ページ",
+      "document": "設備資料",
+      "revision": "2026年4月版",
+      "locator": "導入段階の節",
+      "scope_confirmed": true,
+      "current_task_output": false,
+      "purpose": "reference",
+      "authority": "published",
+      "verified": true,
+      "read": true,
+      "root_id": "aozora-equipment-release",
+      "publisher": "あおぞら製作所",
+      "publication_or_revision": "2026年4月版",
+      "target_period": "対象時点2026年4月",
+      "retrieved_at": "取得確認日2026年12月21日",
+      "url": "https://example.invalid/aozora/equipment"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "d1",
+      "section": "AIの判断",
+      "anchors": [
+        "国内売上高",
+        "120億円"
+      ],
+      "basis": "sources",
+      "source_ids": [
+        "s1"
+      ]
+    },
+    {
+      "id": "d2",
+      "section": "AIの判断",
+      "anchors": [
+        "導入段階",
+        "実証"
+      ],
+      "basis": "sources",
+      "source_ids": [
+        "s2"
+      ]
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "c1",
+      "owner": "依頼者",
+      "target": "あおぞら製作所公表資料の対象期間",
+      "action": "判断に合うか確認してください"
+    }
+  ],
+  "number_records": [
+    {
+      "id": "n1",
+      "subject": "国内売上高",
+      "status": "reported",
+      "result": "120億円",
+      "source": "公表資料",
+      "designation": "公表値"
+    }
+  ],
+  "fixed_results": {
+    "SOURCE_OWNER": {
+      "status": "checked",
+      "source_ids": [
+        "s1",
+        "s2"
+      ],
+      "finding": "発行元はあおぞら製作所で、売上高は公表資料、段階は設備資料が原典です"
+    },
+    "MISSING_OR_UNKNOWN": {
+      "status": "checked",
+      "source_ids": [
+        "s2"
+      ],
+      "finding": "商用稼働の開始時期は未定のため、稼働中とは書かず実証中として残しました"
+    },
+    "DATE_AND_VERSION": {
+      "status": "checked",
+      "source_ids": [
+        "s1",
+        "s2"
+      ],
+      "finding": "売上高は2025年度、設備は2026年4月時点の版で対象と時点が合っています"
+    },
+    "INDEPENDENT_SOURCE": {
+      "status": "checked",
+      "source_ids": [
+        "s1",
+        "s2"
+      ],
+      "finding": "公表資料と設備資料は起点が異なる資料で、転載ではありません"
+    },
+    "NUMBER_SCOPE": {
+      "status": "checked",
+      "source_ids": [
+        "s1"
+      ],
+      "finding": "120億円は国内売上高の公表値で、全体の売上や目標値と混ぜていません"
+    },
+    "STAGE_SCOPE": {
+      "status": "checked",
+      "source_ids": [
+        "s2"
+      ],
+      "finding": "設備資料は実証の段階と明記しており、稼働中とは断定していません"
+    }
+  }
+}

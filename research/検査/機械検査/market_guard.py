@@ -1,4 +1,10 @@
-"""Market research: scope before work, source rows and comparable series at delivery."""
+"""Price-comparison guard: scope before work, comparable series at delivery.
+
+Scope: market price comparisons / price series only (the bundled
+questions assume price dimensions such as channel and unit).  This
+is not a general research checker; for other research, replace the
+dimensions with that job's own conditions or do not use this tool.
+"""
 from pathlib import Path
 from decimal import Decimal, ROUND_HALF_UP, DecimalException
 import sys, json, re, csv, hashlib, argparse, unicodedata
@@ -9,7 +15,7 @@ DIMS=('region','product','channel','unit','basis')
 FIELDS={'goal':'どの判断に使いますか（購入時期／市場動向／未定）',
  'period':'どの期間を比べますか（直近の同月同士／各年平均／未定）',
  'region':'どの市場ですか（日本国内／世界／分けて両方）',
- 'product':'対象はどれですか（PC用メモリ／SSD／部品ごとに分ける）',
+ 'product':'対象はどれですか（規格・容量まで含めて指定／対象ごとに分ける）',
  'channel':'どの価格ですか（店頭／契約／スポット）',
  'unit':'どの単位ですか（同じ容量の製品単価／容量あたり）',
  'basis':'どの測定条件ですか（同月平均／年平均／同じ時点）'}
@@ -40,7 +46,7 @@ def inspect_plan(p):
         if not isinstance(obj,dict) or obj.get('required') is not True:return dict(status='purpose_pending')
         if obj.get('comparison_scope')!=scope:return dict(status='purpose_pending')
         result=purpose_check(obj,(p['case_id'],p['version']))
-        if result['status']!='approved':return result
+        if result['status']!='approval_record_digest_matches':return result
     return dict(status='ready')
 def numeric(x):
     if not re.fullmatch(r'\d{1,14}(?:\.\d{1,8})?',str(x)):raise ValueError('price')
@@ -115,6 +121,7 @@ if __name__=='__main__':
     args=parser.parse_args()
     try:out=inspect_plan(json.loads(args.plan.read_bytes()))
     except ERRORS:out=dict(status='invalid_input')
+    out=dict(out,scope_note='価格比較専用の確認です。汎用の調べものには使いません。目的確認のハッシュ照合は変更検出であり、承認者本人性を保証しません。')
     print(json.dumps(out,ensure_ascii=False))
     sys.exit(0 if out['status'] in ('ready','not_required') else 2 if out['status']=='invalid_input' else 1)
 

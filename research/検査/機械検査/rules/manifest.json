@@ -1,0 +1,7 @@
+{
+  "pack": "research",
+  "version": "research-standalone-1",
+  "rules_file": "research_rules.json",
+  "rules_sha256": "3665901d5731337d0060f29eedd3bfef573003b3a8c30258edefd592fb9eea24",
+  "note": "検査時にこのハッシュと同梱ルールを照合します。一致しない場合は検査を合格にしません。ハッシュ照合は変更検出であり、作成者・承認者の本人性を保証しません。"
+}

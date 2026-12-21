@@ -1,0 +1,67 @@
+{
+  "pack": "daily-report",
+  "version": "0.2.0-draft",
+  "note": "人間の追加回答があっても証拠欠如の項目は未確認のまま。確定数値のない項目と秘匿化のため伏せた値は区別する。",
+  "cards": [
+    {
+      "card_id": "DAILY-UNKNOWN",
+      "trigger": "数字・固有名詞・期限・判断者が不明",
+      "required_fields": [
+        "対象項目",
+        "確認先"
+      ],
+      "stop_scope": "該当項目の確定",
+      "question": "「{項目}が分かりません。確認先はどなたですか」",
+      "options": [
+        "確認先を教えてもらう",
+        "未確認のまま提出する（人間承認）"
+      ],
+      "owner": "担当者",
+      "resume_condition": "根拠資料または確認先の回答",
+      "prohibited": [
+        "推測で埋める"
+      ]
+    },
+    {
+      "card_id": "DAILY-SECRET",
+      "trigger": "名前・金額・電話・メール・口座番号形が入力に含まれる",
+      "required_fields": [
+        "種別",
+        "件数"
+      ],
+      "stop_scope": "台帳への記録",
+      "question": "「伏せて記録します。元の値は残しません」",
+      "options": [
+        "伏せて記録",
+        "記録しない"
+      ],
+      "owner": "本人",
+      "resume_condition": "マスク済みであること",
+      "prohibited": [
+        "実値を台帳・ログに残す",
+        "辞書をAIに渡す"
+      ]
+    },
+    {
+      "card_id": "DAILY-HANDOVER",
+      "trigger": "未確認・期限が翌日に残る",
+      "required_fields": [
+        "未確認項目",
+        "期限",
+        "確認先",
+        "次の一手"
+      ],
+      "stop_scope": "完了扱い",
+      "question": "「翌日への引き継ぎに残します」",
+      "options": [
+        "引き継ぐ",
+        "本日中に確認する"
+      ],
+      "owner": "担当者",
+      "resume_condition": "引き継ぎ記録の保存",
+      "prohibited": [
+        "未確認を完了と書く"
+      ]
+    }
+  ]
+}
