@@ -11,6 +11,7 @@ AIに新しい能力を与えるのではなく、**人間の仕事のやり方�
    - [日報の仕組み daily-report.zip](https://github.com/zaksno4510-cloud/AItoissyonihataraku/releases/latest/download/daily-report.zip)
    - [調べものの仕組み research.zip](https://github.com/zaksno4510-cloud/AItoissyonihataraku/releases/latest/download/research.zip)
    - [請求照合チェック invoice-check.zip](https://github.com/zaksno4510-cloud/AItoissyonihataraku/releases/latest/download/invoice-check.zip)
+   - [会議の後処理の仕組み meeting-follow-up.zip](https://github.com/zaksno4510-cloud/AItoissyonihataraku/releases/latest/download/meeting-follow-up.zip)
 2. ZIPファイルを、お使いのAI（ChatGPT、Claude、Museなど）に添付し、次の文を送ってください
 
    > このZIPファイルの中身を読んで、まずSTART.mdに従ってください。環境を整え、仕事ができる状態にしてから始めてください。
@@ -102,3 +103,12 @@ Navigator の市場調査カード（MR-01）と、相談しながら進める�
 ## ライセンス
 
 MIT License（LICENSE を参照）
+
+## meeting-follow-up/ — 会議の後処理の仕組み
+
+Zoom・Teams・議事録ツールや手書きメモが出した文字起こし・要約を受け取り、決まったこと・担当・期限・未確認を台帳に残す仕組み。文字起こしそのものは行いません。AIは変更の候補までを作り、正式な台帳更新は人間が承認してから行います。
+
+- `meeting-follow-up/README.md` — 使い方と限界
+- `meeting-follow-up/会議の後処理の仕組み.md` — 業務カード
+- `meeting-follow-up/出力の作法.md`・`弱点カタログ_この業務で効く型.md`・`停止カード.json` — 報告の形、会議で効く弱点11型、止めて聞く条件
+- `meeting-follow-up/検査/` — 台帳管理プログラム（提案検査・承認適用・再集計）、サンプル、受入試験

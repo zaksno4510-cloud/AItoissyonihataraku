@@ -1,0 +1,50 @@
+{
+  "proposal_id": "bad-summary",
+  "meeting": {
+    "id": "meeting-20261221",
+    "source_id": "transcript-demo-001",
+    "source_type": "summary"
+  },
+  "changes": [
+    {
+      "change_id": "c1",
+      "operation": "create",
+      "item_id": "TASK-001",
+      "reason": "資料案の担当と期限の発言があるため下書き登録",
+      "evidence": [
+        {
+          "source_id": "transcript-demo-001",
+          "locator": "00:01:10",
+          "quote": "担当は担当者A、期限は12月25日です"
+        }
+      ],
+      "values": {
+        "kind": "decision",
+        "text": "次回の資料案を作る",
+        "owner": "担当者A",
+        "deadline": "12月25日",
+        "status": "draft"
+      }
+    },
+    {
+      "change_id": "c2",
+      "operation": "create",
+      "item_id": "QUESTION-001",
+      "reason": "担当が未定のため確認事項として記録",
+      "evidence": [
+        {
+          "source_id": "transcript-demo-001",
+          "locator": "00:03:15",
+          "quote": "見積もりの担当はまだ決まっていません"
+        }
+      ],
+      "values": {
+        "kind": "question",
+        "text": "見積もり担当者の確認",
+        "owner": null,
+        "deadline": null,
+        "status": "draft"
+      }
+    }
+  ]
+}
